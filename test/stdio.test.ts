@@ -22,6 +22,7 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { USER_AGENT } from '../src/version.js';
 import { leaguesDoc, matchDoc, shotsDoc } from './fixtures.js';
 
 function payload(result: { content?: unknown }): string {
@@ -142,7 +143,8 @@ describe('the packaged binary over stdio', () => {
       expect(stub.requests.length).toBeGreaterThan(0);
       for (const request of stub.requests) {
         expect(request.apiKey).toBe(API_KEY);
-        expect(request.userAgent).toMatch(/^pitchapi-mcp\/0\.1\.0/);
+        // Derived, never spelled out: a version bump is not a test failure.
+        expect(request.userAgent).toBe(USER_AGENT);
       }
     } finally {
       await client.close();
