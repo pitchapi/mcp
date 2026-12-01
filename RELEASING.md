@@ -20,9 +20,22 @@ Provenance is generated automatically under OIDC — there is no `--provenance`
 flag.
 
 One-time setup, on npmjs.com → the `pitchapi-mcp` package → Settings → Trusted
-publishing → GitHub Actions (or from the CLI, once logged in — `npm trust
-github pitchapi-mcp --file .github/workflows/release.yml --repo pitchapi/mcp
---env npm --allow-publish`):
+publishing → GitHub Actions, or from the CLI once logged in:
+
+```bash
+npm trust github pitchapi-mcp \
+  --file release.yml \
+  --repo pitchapi/mcp \
+  --env npm \
+  --allow-publish \
+  -y
+```
+
+`--file` takes the **bare filename**, not a path: `release.yml`, never
+`.github/workflows/release.yml` — the CLI rejects the path with "GitHub Actions
+workflow file must be just a file not a path". And pass `-y`: the confirmation
+prompt defaults to *no*, so a run that pauses there exits "successfully" having
+created nothing.
 
 | Field | Value |
 |---|---|
@@ -42,11 +55,19 @@ publish fails `ENEEDAUTH` however correct everything else is.
 
 A trusted publisher is configured **on a package**, so the very first version
 has a chicken-and-egg problem: nothing to configure before `pitchapi-mcp`
-exists on the registry. If `npm trust github` refuses for that reason, publish
-0.1.0 once by hand from this repository root (`npm login && npm publish
---access public`) and configure the trusted publisher immediately afterwards.
-That first tarball carries no provenance statement; every version after it
-does, and the tag/version are identical either way.
+exists on the registry. What resolves it is the placeholder: a staged publish of
+a package that does not exist yet creates `pitchapi-mcp@0.0.0-stage`, which is
+enough for the package to exist and for the trust relationship to be created
+against it. An account with `auth-and-writes` two-factor cannot complete a local
+`npm publish` on a token alone, and npm handles that by **staging** the version
+instead of publishing it: the stage must be approved with 2FA, which for a
+passkey account means npmjs.com → **Staged Packages**. That is how 0.1.0 went
+out on 2026-12-01, and it is why it carries no provenance statement: the
+approval path publishes the tarball the CLI staged, not one CI built. Every
+version after it is published by `release.yml` under OIDC with an attestation.
+
+So the first release is: `npm publish --access public`, then approve the staged
+version on npmjs.com, then create the trust relationship above, then tag.
 
 ## MCP registry
 
