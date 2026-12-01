@@ -250,6 +250,17 @@ Rules:
 
 ## 6. Behaviour and limits
 
+0. **The server is a Pro and Data feature.** Enforced by the API, not by this package:
+   `middleware.MCPGate` refuses any request whose `User-Agent` starts with `pitchapi-mcp/`
+   when the key's tier is Free, answering `403 PLAN_UPGRADE_REQUIRED` with a message naming
+   the feature and linking to the plans. It sits directly after auth and before the rate
+   limiter, so a refusal costs the customer no quota, and it counts every MCP request in
+   `pitchapi_mcp_requests_total{tier,result}` — the only usage signal a locally-run server
+   can give.
+   This is a product boundary, not a security boundary: a stdio server runs on the
+   customer's machine, so the client identifies itself and nothing stops a determined free
+   key from sending another `User-Agent`. What it buys is a real entitlement for anything
+   using the published package, and a measurable one.
 1. **Plan window.** Free keys read the current season and the previous one. As of 2026-12-01
    that is 2025/2026 and 2026/2027 for fall-spring leagues, 2025 and 2026 for calendar-year
    leagues. Seasons *after* the window are also free, because fixtures are published early.
@@ -509,6 +520,15 @@ the spec's paths are relative to `servers[0].url` (`https://api.pitchapi.dev/v1`
 The stdio end-to-end test asserts the `User-Agent` (`pitchapi-mcp/<version>`) and the
 `X-API-KEY` header on every request the binary makes, which is the only observability a
 stdio server can have.
+
+### The plan gate, added after the first release
+
+`MCPGate` in `internal/middleware/mcp.go`, mounted in the data-route group of
+`internal/api/router.go`, with the message and the tier predicate that every other
+entitlement already uses (`middleware.IsPaidTier`, never `tier == "pro"`). The client-side
+half is one line: `describeError` for `PLAN_UPGRADE_REQUIRED` now quotes the API's message
+and stops there. The previous version appended "free keys read the current season…", which
+was correct for a refused season and wrong for a refused feature.
 
 ### Still open from section 12
 

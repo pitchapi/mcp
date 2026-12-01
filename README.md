@@ -5,15 +5,18 @@ expected goals, lineups and event-derived analytics for 77 leagues, as nine read
 
 It runs on your machine over stdio. No hosted endpoint, no OAuth, no account beyond a PitchAPI key.
 
+**The MCP server is part of the Pro and Data plans.** A free key can still call every data endpoint over HTTP; an MCP
+request on a free key answers `403 PLAN_UPGRADE_REQUIRED` naming the feature. Nothing to reinstall after upgrading —
+the same key works.
+
 ## Quick start
 
 ```bash
 npx -y pitchapi-mcp
 ```
 
-That is the whole install, provided `PITCHAPI_API_KEY` is in the environment. A free key needs no card and allows
-15,000 requests a day at 600 a minute — enough to explore a season. Get one at
-<https://pitchapi.dev/get-api-key>.
+That is the whole install, provided `PITCHAPI_API_KEY` is in the environment and the key's plan includes the server.
+Get a key at <https://pitchapi.dev/get-api-key>; Pro is €4.99 a month and Data €9.99.
 
 ## Client configuration
 
@@ -90,9 +93,10 @@ Written into the tool descriptions rather than discovered late:
 
 ## Plan limits
 
-A free key reads the current season and the previous one for every league, at 15,000 requests a day, 600 a minute and 60
-a minute on the live snapshot. Older seasons answer `PLAN_UPGRADE_REQUIRED` with a message naming the season and the
-oldest one that is free; the tool reports that as a fact rather than retrying.
+The server requires Pro or Data. Both are 1,200 requests a minute with no daily cap, 600 a minute on the live snapshot,
+and the whole archive back to 2021. An MCP request on a free key answers `PLAN_UPGRADE_REQUIRED` naming the feature; a
+season outside the plan answers the same code naming the season. The tools report either as a fact rather than
+retrying.
 
 A match that exists but was never rated returns no analytics. That is reported per requested part and does not fail the
 call — the scoreline, shots and box score are still there.

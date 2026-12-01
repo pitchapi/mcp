@@ -46,10 +46,13 @@ function describeCode(err: ApiError): string | undefined {
     case 'RESOURCE_NOT_FOUND':
       return `No such resource. ${ID_SHAPE}`;
     case 'PLAN_UPGRADE_REQUIRED':
+      // The API's own message is the useful one and is already specific: it
+      // names the season the key cannot read, or the feature it does not
+      // include, and links to the plans. Repeating our guess at the reason here
+      // once told a free key its season was at fault when MCP was.
       return (
-        'Your API key is not entitled to this season. ' +
-        (err.message === '' ? '' : `${err.message} `) +
-        'Free keys read the current season and the previous one; the rest of the archive needs a paid plan.'
+        (err.message === '' ? 'The key’s plan does not cover this request.' : `${err.message}.`) +
+        ' Retrying will not help: the plan has to change.'
       );
     case 'UNAUTHORIZED':
       return (

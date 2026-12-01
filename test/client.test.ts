@@ -160,6 +160,21 @@ describe('describeError', () => {
       new ApiError('PLAN_UPGRADE_REQUIRED', 'season 2019/2020 is not included; 2025/2026 and later are', 403),
     );
     expect(message).toContain('2019/2020');
+    expect(message).toContain('Retrying will not help');
+  });
+
+  it('passes through the MCP feature refusal without inventing a season', () => {
+    // The gate answers this for a free key on any route, and the old mapping
+    // appended "free keys read the current season…", which was simply wrong.
+    const message = describeError(
+      new ApiError(
+        'PLAN_UPGRADE_REQUIRED',
+        'the MCP server is included in the Pro and Data plans — see https://pitchapi.dev/pricing',
+        403,
+      ),
+    );
+    expect(message).toContain('Pro and Data');
+    expect(message).not.toContain('season');
   });
 
   it('tells the model to wait for a rate limit, with the header value when present', () => {
