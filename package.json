@@ -1,0 +1,58 @@
+{
+  "name": "pitchapi-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for the PitchAPI football data API: results, shots, xG, lineups and analytics as nine read-only tools",
+  "mcpName": "dev.pitchapi/mcp",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "pitchapi-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "server.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pitchapi/mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pitchapi/mcp/issues"
+  },
+  "homepage": "https://pitchapi.dev/docs/mcp",
+  "keywords": [
+    "mcp",
+    "modelcontextprotocol",
+    "football",
+    "soccer",
+    "football-data",
+    "xg",
+    "api",
+    "claude"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "pretest": "npm run build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:package": "publint && npm pack --dry-run",
+    "check:shebang": "head -1 dist/index.js | grep -qx '#!/usr/bin/env node'"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^24.0.0",
+    "publint": "^0.3.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}

@@ -1,0 +1,95 @@
+# Releasing
+
+Two things publish from a version bump: the npm package and the MCP registry
+entry. The first is automated, the second is not.
+
+## npm
+
+1. Bump the version in **both** places. `package.json` and `src/version.ts`
+   carry the same number, and a test fails when they disagree — the version
+   goes on the wire as `User-Agent: pitchapi-mcp/<version>`, which is the only
+   observability a stdio server has.
+2. `npm test` — this builds first, then runs the unit, in-process protocol and
+   stdio end-to-end tests.
+3. Commit, then `git tag v0.1.0 && git push origin v0.1.0`.
+
+`release.yml` builds, verifies and publishes with a trusted publisher. The
+registry trusts this repository running that workflow and exchanges the job's
+OIDC token for a short-lived credential, so no npm token is stored anywhere.
+Provenance is generated automatically under OIDC — there is no `--provenance`
+flag.
+
+One-time setup, on npmjs.com → the `pitchapi-mcp` package → Settings → Trusted
+publishing → GitHub Actions:
+
+| Field | Value |
+|---|---|
+| Organization | `pitchapi` |
+| Repository | `mcp` |
+| Workflow | `release.yml` |
+| Environment | `npm` |
+| Allowed actions | `npm publish` — **not** stage-only |
+
+The last row matters. Configurations created after 2026-09-03 default to
+stage-only, and a direct `npm publish` is refused until `npm publish` is
+ticked. A new trusted publisher also expires if it does not complete its first
+successful publish within **two days**.
+
+`repository.url` in `package.json` must match this repository exactly, or the
+publish fails `ENEEDAUTH` however correct everything else is.
+
+## MCP registry
+
+`server.json` declares `dev.pitchapi/mcp`, and `package.json` carries the same
+string in `mcpName`. The registry rejects a mismatch, and its `description` is
+capped at 100 characters.
+
+The name must be the **reverse-DNS form** of a domain we control, and that
+domain must prove ownership. `dev.pitchapi` is the reverse of `pitchapi.dev`,
+so this is a DNS-verified namespace: a TXT record on the **apex** of
+`pitchapi.dev` holds an Ed25519 public key and the publisher signs with its
+private half. GitHub device login cannot publish this name at all — it grants
+only `io.github.<user>/*`, and it cannot see organisation memberships.
+
+Install the publisher as a binary, not from npm: the npm package of that name
+is an unrelated third party.
+
+```bash
+curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" \
+  | tar xz mcp-publisher && sudo mv mcp-publisher /usr/local/bin/
+```
+
+Once, to establish the namespace (needs OpenSSL ≥ 3.0 — macOS ships LibreSSL,
+which cannot do Ed25519):
+
+```bash
+openssl genpkey -algorithm Ed25519 -out key.pem
+PUBLIC_KEY="$(openssl pkey -in key.pem -pubout -outform DER | tail -c 32 | base64)"
+echo "pitchapi.dev. IN TXT \"v=MCPv1; k=ed25519; p=${PUBLIC_KEY}\""
+# add that TXT record at the apex — not under a selector — then wait for propagation
+
+PRIVATE_KEY="$(openssl pkey -in key.pem -noout -text | grep -A3 "priv:" | tail -n +2 | tr -d ' :\n')"
+mcp-publisher login dns --domain pitchapi.dev --private-key "${PRIVATE_KEY}"
+```
+
+Then, per release:
+
+```bash
+mcp-publisher validate
+mcp-publisher publish
+```
+
+Keep `key.pem` off the repository and out of CI. Rotating it means publishing a
+new TXT record **and removing the old one**: a stale record is tried first and
+verification fails.
+
+The HTTP alternative (`/.well-known/mcp-registry-auth`) is a worse fit here —
+the registry fetches it from Google Cloud, and the origin's firewall admits only
+Cloudflare's ranges.
+
+## After publishing
+
+- The docs site page `/docs/mcp` lives in the `web/` application, in the API's
+  repository, and carries the client snippets.
+- Directory listings take the npm and GitHub URLs; this server has no hosted
+  endpoint.

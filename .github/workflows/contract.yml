@@ -1,0 +1,36 @@
+name: Contract
+
+# Daily, not per pull request.
+#
+# This server reads twelve routes and a fixed set of fields in each, and no
+# other test here touches the live API. Without this, a renamed route or a
+# dropped field would reach every user as a runtime 404 or a payload full of
+# nulls — quiet, plausible and wrong.
+#
+# It is deliberately *not* a required check: the API is not part of this
+# repository's CI, and a flaky network must not block a release. A red run here
+# means "check the API contract", not "this commit is bad".
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+  push:
+    # A change to the field list or the trimmer is exactly when to re-check.
+    paths:
+      - "scripts/contract.mjs"
+      - "src/trim.ts"
+      - "src/api-types.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  openapi:
+    name: The live spec still has what we read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/contract.mjs

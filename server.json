@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "dev.pitchapi/mcp",
+  "title": "PitchAPI",
+  "description": "Football results, shot-level xG, lineups and event-derived analytics for 77 leagues.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/pitchapi/mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "pitchapi-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "PITCHAPI_API_KEY",
+          "description": "PitchAPI key from https://pitchapi.dev/get-api-key. A free key needs no card and allows 15,000 requests a day.",
+          "format": "string",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

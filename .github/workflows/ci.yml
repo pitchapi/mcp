@@ -1,0 +1,72 @@
+name: CI
+
+# Every path in this repository is the package: src, test and the committed
+# tool snapshot. There is nothing to filter out.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # 20 is the floor promised by `engines`, so it is tested rather than
+    # assumed. 24 is what trusted publishing runs on at release time.
+    name: Node ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["20", "22", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # `npm test` builds first (`pretest`), because the stdio end-to-end test
+      # spawns dist/index.js — the only test that catches a poisoned stdout, a
+      # missing shebang or an import-time crash.
+      - run: npm test
+
+  package:
+    name: Build and verify the tarball
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # The shebang is load-bearing for `npx`, and nothing else in the package
+      # would notice it going missing.
+      - run: npm run check:shebang
+      - run: npx publint
+      # The file list must be dist/ and the two documents, nothing from src/ or
+      # test/ — a tarball that ships its own tests ships its own fixtures too.
+      - name: Tarball contents
+        run: |
+          set -euo pipefail
+          npm pack --dry-run --json > pack.json
+          node -e '
+            const files = require("./pack.json")[0].files.map((f) => f.path);
+            const bad = files.filter((f) => f.startsWith("src/") || f.startsWith("test/"));
+            if (bad.length > 0) {
+              console.error("unexpected files in the tarball:", bad);
+              process.exit(1);
+            }
+            for (const required of ["dist/index.js", "dist/index.d.ts", "README.md", "LICENSE", "package.json", "server.json"]) {
+              if (!files.includes(required)) {
+                console.error(`missing from the tarball: ${required}`);
+                process.exit(1);
+              }
+            }
+            console.log(`${files.length} files, all expected`);
+          '

@@ -1,0 +1,291 @@
+[
+  {
+    "name": "find_league",
+    "title": "Find a league",
+    "description": "Search the 77-league catalogue by name or country code and get opaque league ids (l_XXXXXX) for list_matches. The API has no search endpoint, so this filters the catalogue locally. League names repeat across countries — Premier League is England, Russia, Egypt and Canada — so check country_code. Each hit lists the seasons the league has matches for, which is what list_matches accepts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Part of a league name, or a three-letter country code such as ENG, ESP, ITA, GER. Case-insensitive."
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_lineups",
+    "title": "Get lineups",
+    "description": "Both teams’ formations, starting eleven, bench, coach and captain for a match id (m_XXXXXX). Check `confirmed` before trusting an upcoming XI: false means it is a prediction, not a team sheet. `starters: null` means no lineup was ever published, which is different again. Shirt numbers are strings because that is how the source stores them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "match_id": {
+          "type": "string",
+          "pattern": "^m_[0-9A-Za-z]{6}$",
+          "description": "Match id, e.g. m_0aB3xZ."
+        }
+      },
+      "required": [
+        "match_id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_live_match",
+    "title": "Get the live snapshot",
+    "description": "The current state of a match id (m_XXXXXX) that is in play: clock, score, who is on the pitch, the full event list (the only chronology this API has: goals with assists, cards and substitutions, each with its minute), and a short set of team stats.\n\nThe free plan allows 60 live requests per minute, so do not poll faster than every 10 seconds. Outside the live window the answer is live: false with no events — for a finished match, get_match_shots carries the goal minutes. age_seconds and stale say how old the snapshot is; stale means the provider has not been heard from recently.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "match_id": {
+          "type": "string",
+          "pattern": "^m_[0-9A-Za-z]{6}$",
+          "description": "Match id, e.g. m_0aB3xZ."
+        }
+      },
+      "required": [
+        "match_id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_match",
+    "title": "Get a match",
+    "description": "One match summary by match id (m_XXXXXX): both sides, the score, status, kickoff in UTC, the season, the round name — the only matchweek label this API has — plus referee and stadium. Start here after list_matches.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "match_id": {
+          "type": "string",
+          "pattern": "^m_[0-9A-Za-z]{6}$",
+          "description": "Match id, e.g. m_0aB3xZ."
+        }
+      },
+      "required": [
+        "match_id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_match_analytics",
+    "title": "Get advanced analytics",
+    "description": "Analytics derived from the raw event feed for one match id (m_XXXXXX), in four independent parts selected by include. Each entry is one API request; the default is [\"team\"] alone, which answers most \"how did they play\" questions.\n\nteam — team rollups: xT, VAEP, possession, PPDA, field tilt, tempo, passing volume. ~2 KB.\nplayers — per-player rollups, and the ONLY source of xG chain and xG buildup. Sorted by the API on possession_value.vaep_total. Large: ~12 KB for the top 10.\nnetwork — the pass graph of each starting eleven. Large: ~5-8 KB. Two things are easy to get wrong: the window closes at each team’s first substitution, so it is not the full ninety minutes, and node avg_x/avg_y are where a player passed FROM, not their average position.\nmomentum — the minute-by-minute pressure curve as one signed series, positive favouring home. ~2 KB. Some matches carry none.\n\nA match that was never rated returns ANALYTICS_UNAVAILABLE per part. Parts are independent, so the result reports which ones came back and which did not rather than failing the call: the scoreline and shots still exist for such a match. Nothing here is computed by this server — the numbers are the pipeline’s.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "match_id": {
+          "type": "string",
+          "pattern": "^m_[0-9A-Za-z]{6}$",
+          "description": "Match id, e.g. m_0aB3xZ."
+        },
+        "include": {
+          "default": [
+            "team"
+          ],
+          "description": "Which parts to fetch. One part = one API request; players and network are large.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "team",
+              "players",
+              "network",
+              "momentum"
+            ]
+          }
+        },
+        "limit": {
+          "default": 10,
+          "description": "How many players to return when include contains \"players\". The API’s ranking is kept.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 26
+        }
+      },
+      "required": [
+        "match_id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_match_shots",
+    "title": "Get every shot",
+    "description": "Every shot of one match id (m_XXXXXX), with pitch coordinates, expected goals, situation and outcome, in one chronological list carrying its period (extra time included). This is the only source of \"who scored and when\" for a finished match: a goal is a shot with event_type \"Goal\". It carries no assists, and an empty shotmap is a real answer for competitions covered without shot-level detail.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "match_id": {
+          "type": "string",
+          "pattern": "^m_[0-9A-Za-z]{6}$",
+          "description": "Match id, e.g. m_0aB3xZ."
+        }
+      },
+      "required": [
+        "match_id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_match_stats",
+    "title": "Get match team stats",
+    "description": "The box score for one match id (m_XXXXXX): possession, shots, shots on target, corners, fouls, cards, passes, duels — the provider’s team figures, grouped as the provider groups them. This is the only source of these numbers for a match that was never rated for analytics, so it is the right first call when a question is about who dominated.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "match_id": {
+          "type": "string",
+          "pattern": "^m_[0-9A-Za-z]{6}$",
+          "description": "Match id, e.g. m_0aB3xZ."
+        }
+      },
+      "required": [
+        "match_id"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "get_metric_definition",
+    "title": "Explain a metric",
+    "description": "What a metric means and where our definition differs from the conventional one — xG, xGOT, xAG, xG chain, xG buildup, xT, VAEP, PV, PPDA, field tilt, progressive passes, progressive carries, key passes, direct speed, high turnovers, the pass network and momentum. Answers from a glossary bundled with the server: no API request, no quota. Call this before explaining a number to a user, because several of these are not what the widely used definition says.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A metric name or field, e.g. \"ppda\", \"xg_chain\", \"field tilt\", \"vaep\"."
+        }
+      },
+      "required": [
+        "metric"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "definition": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric",
+        "title",
+        "field",
+        "definition"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "list_matches",
+    "title": "List matches",
+    "description": "Fixtures and results, either for one date (date) or across a league season (league_id, optionally season). Give exactly one of date or league_id.\n\nThe league form returns the whole season — 380 rows for a top flight — so pass from/to to ask for a window; they are applied before limit. Rows carry no round_name, so \"matchweek 11\" cannot be resolved without fetching each match with get_match. status defaults to played; use upcoming for fixtures and all for both.\n\nFree keys read the current season and the previous one; older seasons answer PLAN_UPGRADE_REQUIRED.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "description": "UTC date, YYYY-MM-DD. Every covered match played that day.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "league_id": {
+          "description": "League id from find_league, e.g. l_0aB3xZ.",
+          "type": "string",
+          "pattern": "^l_[0-9A-Za-z]{6}$"
+        },
+        "season": {
+          "description": "Season label for the league form: \"2025/2026\" for a European league, \"2026\" for a calendar-year one. Defaults to the last season with results.",
+          "type": "string"
+        },
+        "status": {
+          "default": "played",
+          "description": "Match status filter.",
+          "type": "string",
+          "enum": [
+            "played",
+            "upcoming",
+            "all"
+          ]
+        },
+        "from": {
+          "description": "Earliest date to include, YYYY-MM-DD. League form only.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "to": {
+          "description": "Latest date to include, YYYY-MM-DD. League form only.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "limit": {
+          "default": 40,
+          "description": "Maximum rows to return.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  }
+]

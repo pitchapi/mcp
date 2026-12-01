@@ -1,0 +1,89 @@
+name: Publish
+
+#     git tag v0.1.0 && git push origin v0.1.0
+#
+# Publishes with a trusted publisher: the registry trusts this workflow running
+# on this repository, and npm exchanges the job's OIDC token for a short-lived
+# publish credential. No npm token is stored here or on anyone's machine.
+#
+# The provenance statement is generated automatically under OIDC, so there is no
+# `--provenance` flag. npm only does that for a public repository publishing a
+# public package, which is the case.
+#
+# One-time setup, on npmjs.com → the `pitchapi-mcp` package → Settings →
+# Trusted publishing → GitHub Actions:
+#     organization     pitchapi
+#     repository       mcp
+#     workflow         release.yml
+#     environment      npm
+#     allowed actions  npm publish   (not stage-only)
+#
+# That last checkbox matters: configurations created after 2026-09-03 default to
+# stage-only, and a direct `npm publish` is refused until `npm publish` is
+# ticked. A new trusted publisher also expires if it does not complete its first
+# successful publish within two days.
+#
+# `repository.url` in package.json must match this repository exactly, or the
+# publish fails ENEEDAUTH however correct the rest of the configuration is.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  # Required: the OIDC token is what the registry authenticates instead of a
+  # stored credential.
+  id-token: write
+
+jobs:
+  publish:
+    name: Build, verify and publish to npm
+    runs-on: ubuntu-latest
+    environment:
+      name: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Trusted publishing needs Node >= 22.14 and npm >= 11.5.1. 24
+          # satisfies both; the package's own floor is still tested in ci.yml.
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          # No dependency cache on a release build: a poisoned or stale cache
+          # would be signed and published as provenance.
+
+      # An npm version is immutable, so a tag that disagrees with the packaged
+      # version has to fail here rather than after the upload. The same number
+      # is compiled into `src/version.ts` and into the `User-Agent`; a test
+      # asserts they agree.
+      - name: Check the tag matches the packaged version
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(node -p 'require("./package.json").version')"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} implies version ${tag}, but the package declares ${version}"
+            exit 1
+          fi
+          echo "releasing pitchapi-mcp ${version}"
+
+      - name: Check the npm CLI supports trusted publishing
+        run: |
+          set -euo pipefail
+          version="$(npm --version)"
+          echo "npm ${version}, node $(node --version)"
+          major="${version%%.*}"
+          rest="${version#*.}"
+          minor="${rest%%.*}"
+          if [ "$major" -lt 11 ] || { [ "$major" -eq 11 ] && [ "$minor" -lt 5 ]; }; then
+            echo "::error::npm ${version} predates trusted publishing, which needs 11.5.1"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check:shebang
+      - run: npx publint
+      - name: Publish
+        run: npm publish --access public
