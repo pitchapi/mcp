@@ -20,7 +20,9 @@ Provenance is generated automatically under OIDC — there is no `--provenance`
 flag.
 
 One-time setup, on npmjs.com → the `pitchapi-mcp` package → Settings → Trusted
-publishing → GitHub Actions:
+publishing → GitHub Actions (or from the CLI, once logged in — `npm trust
+github pitchapi-mcp --file .github/workflows/release.yml --repo pitchapi/mcp
+--env npm --allow-publish`):
 
 | Field | Value |
 |---|---|
@@ -37,6 +39,14 @@ successful publish within **two days**.
 
 `repository.url` in `package.json` must match this repository exactly, or the
 publish fails `ENEEDAUTH` however correct everything else is.
+
+A trusted publisher is configured **on a package**, so the very first version
+has a chicken-and-egg problem: nothing to configure before `pitchapi-mcp`
+exists on the registry. If `npm trust github` refuses for that reason, publish
+0.1.0 once by hand from this repository root (`npm login && npm publish
+--access public`) and configure the trusted publisher immediately afterwards.
+That first tarball carries no provenance statement; every version after it
+does, and the tag/version are identical either way.
 
 ## MCP registry
 
