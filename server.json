@@ -3,7 +3,7 @@
   "name": "dev.pitchapi/mcp",
   "title": "PitchAPI",
   "description": "Football results, shot-level xG, lineups and event-derived analytics for 77 leagues.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "repository": {
     "url": "https://github.com/pitchapi/mcp",
     "source": "github"
@@ -13,14 +13,14 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "pitchapi-mcp",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "PITCHAPI_API_KEY",
-          "description": "PitchAPI key from https://pitchapi.dev/get-api-key. A free key needs no card and allows 15,000 requests a day.",
+          "description": "PitchAPI API key. The MCP server is part of the Pro and Data plans; a free key is refused with PLAN_UPGRADE_REQUIRED.",
           "format": "string",
           "isRequired": true,
           "isSecret": true

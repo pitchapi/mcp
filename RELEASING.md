@@ -85,10 +85,17 @@ capped at 100 characters.
 
 The name must be the **reverse-DNS form** of a domain we control, and that
 domain must prove ownership. `dev.pitchapi` is the reverse of `pitchapi.dev`,
-so this is a DNS-verified namespace: a TXT record on the **apex** of
-`pitchapi.dev` holds an Ed25519 public key and the publisher signs with its
-private half. GitHub device login cannot publish this name at all — it grants
-only `io.github.<user>/*`, and it cannot see organisation memberships.
+so this is a domain-verified namespace. GitHub device login cannot publish this
+name at all — it grants only `io.github.<user>/*` and cannot see organisation
+memberships.
+
+Ownership is proven over **HTTPS, not DNS**: `web/public/.well-known/mcp-registry-auth`
+in the API's repository holds `v=MCPv1; k=ed25519; p=<base64 public key>`, served
+at `https://pitchapi.dev/.well-known/mcp-registry-auth`. That was chosen over the
+TXT record because it needs no DNS access and the fetch arrives through
+Cloudflare like any other page, so the origin's Cloudflare-only firewall is not
+in the way. The Auth0 proxy matcher excludes `/.well-known/*` deliberately: the
+registry's fetch carries no session and should not be given a cookie.
 
 Install the publisher as a binary, not from npm: the npm package of that name
 is an unrelated third party.
@@ -111,14 +118,23 @@ PRIVATE_KEY="$(openssl pkey -in key.pem -noout -text | grep -A3 "priv:" | tail -
 mcp-publisher login dns --domain pitchapi.dev --private-key "${PRIVATE_KEY}"
 ```
 
-Then, per release:
+Then, per release, after npm has the matching version:
 
 ```bash
 mcp-publisher validate
 mcp-publisher publish
 ```
 
-Keep `key.pem` off the repository and out of CI. Rotating it means publishing a
+The registry entry carries its own copy of the version, the description and the
+environment-variable text, and it is published per version — a corrected
+`server.json` needs a version bump and a publish, not just a file edit. The entry
+went live as 0.1.2 and was corrected in 0.1.3, whose env-var description had
+still promised a free key.
+
+Keep `key.pem` off the repository and out of CI. It lives at
+`~/mcp_registry/key.pem` on the machine that publishes, and the public half is
+the committed `.well-known` file — losing the private half means rotating both,
+which is why the public half sits in git and the private half does not. Rotating it means publishing a
 new TXT record **and removing the old one**: a stale record is tried first and
 verification fails.
 

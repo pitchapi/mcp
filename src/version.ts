@@ -4,7 +4,7 @@
  * package.json, because npm publishes `package.json` and the wire is built
  * from this constant — a mismatch makes agent traffic unattributable.
  */
-export const VERSION = '0.1.2';
+export const VERSION = '0.1.3';
 
 /** The name every outbound request is attributed to in the API's logs. */
 export const USER_AGENT = `pitchapi-mcp/${VERSION}`;
