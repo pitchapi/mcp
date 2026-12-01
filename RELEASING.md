@@ -5,10 +5,11 @@ entry. The first is automated, the second is not.
 
 ## npm
 
-1. Bump the version in **both** places. `package.json` and `src/version.ts`
-   carry the same number, and a test fails when they disagree — the version
-   goes on the wire as `User-Agent: pitchapi-mcp/<version>`, which is the only
-   observability a stdio server has.
+1. Bump the version in **three** places: `package.json`, `src/version.ts` and
+   both `version` fields of `server.json`. The first two carry the same number
+   and a test fails when they disagree — the version goes on the wire as
+   `User-Agent: pitchapi-mcp/<version>`, which is the only observability a
+   stdio server has. `server.json` is the registry's copy and has no test.
 2. `npm test` — this builds first, then runs the unit, in-process protocol and
    stdio end-to-end tests.
 3. Commit, then `git tag v0.1.0 && git push origin v0.1.0`.
@@ -68,6 +69,13 @@ version after it is published by `release.yml` under OIDC with an attestation.
 
 So the first release is: `npm publish --access public`, then approve the staged
 version on npmjs.com, then create the trust relationship above, then tag.
+0.1.0 on 2026-12-01 was that one-off; 0.1.1 was the first published by CI, and
+carries the SLSA provenance statement 0.1.0 lacks.
+
+A staged publish also **reserves the version**. Retrying the same version
+before it is approved fails `409 Cannot publish over previously staged
+version`, and `npm stage list` can still report nothing while the reservation
+stands — so a 409 here means "this version is spoken for", not "retry".
 
 ## MCP registry
 
