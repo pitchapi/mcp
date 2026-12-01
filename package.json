@@ -42,7 +42,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check:package": "publint && npm pack --dry-run",
-    "check:shebang": "head -1 dist/index.js | grep -qx '#!/usr/bin/env node'"
+    "check:shebang": "head -1 dist/index.js | grep -qx '#!/usr/bin/env node'",
+    "prepublishOnly": "npm run typecheck && npm test && npx publint"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
